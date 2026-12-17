@@ -1,0 +1,25 @@
+# .github/dependabot.yml
+# Configures Dependabot to check for dependency updates on a weekly schedule.
+# Covers Python (pip), GitHub Actions, and Docker ecosystems.
+# See: https://docs.github.com/en/code-security/dependabot/dependabot-version-updates
+
+version: 2
+
+updates:
+  # Python dependencies declared in pyproject.toml / requirements files
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+
+  # GitHub Actions workflow dependencies (.github/workflows/*.yml)
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+
+  # Docker base images (Dockerfile and docker-compose files)
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
