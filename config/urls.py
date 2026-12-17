@@ -1,0 +1,20 @@
+"""
+config/urls.py — Root URL configuration for spsems-backend.
+
+Mounts the Django admin site at the path defined by ``settings.ADMIN_URL``
+(default ``ops-admin/``). Application API endpoints are added in later phases
+under ``/api/v1/``.
+
+Using a non-default admin URL reduces automated discovery by scanners that
+probe the well-known ``/admin/`` path.
+"""
+
+from django.conf import settings
+from django.contrib import admin
+from django.urls import path
+
+urlpatterns = [
+    # Admin site mounted at a configurable, non-default path for security.
+    # ADMIN_URL is set via the DJANGO_ADMIN_URL env var (default: ops-admin/).
+    path(settings.ADMIN_URL, admin.site.urls),
+]

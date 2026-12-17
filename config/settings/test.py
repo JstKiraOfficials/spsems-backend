@@ -1,0 +1,70 @@
+"""
+config/settings/test.py — Test-suite settings for spsems-backend.
+
+Imports all shared settings from ``config.settings.base`` and overrides
+values to make the test suite fast, deterministic, and free of external
+service dependencies:
+
+- Required env vars are defaulted via ``os.environ.setdefault`` before the
+  base module is imported, so the test suite runs without a ``.env`` file.
+- Password hashing uses MD5PasswordHasher (fast; not secure — test use only).
+- Email uses the in-memory backend so sent messages are captured by tests.
+- Cache uses a dummy backend so tests do not require a live Redis server.
+  Set REDIS_CACHE_URL in the test environment to use a real Redis instead.
+"""
+
+import os
+
+# ---------------------------------------------------------------------------
+# Inject required env vars before base settings are imported.
+# These are dummy values — not real secrets.
+# ---------------------------------------------------------------------------
+
+# A fixed dummy secret key for the test run.
+os.environ.setdefault(
+    "DJANGO_SECRET_KEY",
+    "test-only-not-a-real-secret-key-spsems-backend-12345",
+)
+
+# SQLite in-memory database for fast isolated test runs.
+os.environ.setdefault(
+    "DATABASE_URL",
+    "sqlite://:memory:",
+)
+
+# Dummy Redis URL; overridden to a real URL in environments that need it.
+os.environ.setdefault(
+    "REDIS_CACHE_URL",
+    "redis://localhost:6379/1",
+)
+
+# ---------------------------------------------------------------------------
+# Import base settings (must come after os.environ.setdefault calls above).
+# ---------------------------------------------------------------------------
+
+from .base import *  # noqa: F401, F403 — intentional star import for settings
+
+# ---------------------------------------------------------------------------
+# Fast password hashing (test-only; never use in production).
+# ---------------------------------------------------------------------------
+
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.MD5PasswordHasher",
+]
+
+# ---------------------------------------------------------------------------
+# Email — capture sent messages in memory for assertion in tests.
+# ---------------------------------------------------------------------------
+
+EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+
+# ---------------------------------------------------------------------------
+# Cache — use a dummy backend so tests do not require Redis.
+# To run tests against real Redis, set REDIS_CACHE_URL in the environment.
+# ---------------------------------------------------------------------------
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.dummy.DummyCache",
+    }
+}
