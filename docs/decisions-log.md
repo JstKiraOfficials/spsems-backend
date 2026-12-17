@@ -46,6 +46,7 @@ This log records every agreed architectural decision and design correction made 
 | 23 | — | Breached-password checking uses the Have I Been Pwned k-anonymity range API. The check has a 2-second HTTP timeout and fails open: if the HIBP service is unreachable the password is accepted and the failure is logged, so a third-party outage never blocks sign-in or account activation. | — | — |
 | 24 | — | Account lockout uses `django-axes` with progressive cool-off: each successive lockout doubles the cool-off period starting at 15 minutes, capped at 24 hours, if the installed version supports a callable `AXES_COOLOFF_TIME`. If not, a fixed 15-minute cool-off is used as a fallback. | — | — |
 | 25 | — | Additional runtime libraries added to the dependency set: `python-json-logger` (structured logging), `reportlab` (PDF generation), `openpyxl` (Excel export), `firebase-admin` (push notifications), `filetype` (file magic-byte validation), `clamd` (ClamAV malware scanning). Test-double libraries: `moto` (AWS S3 mocking), `responses` (HTTP request mocking). | — | — |
+| 26 | — | `SECURE_HSTS_PRELOAD` is intentionally `False` in staging and production settings. HSTS is enforced with a full 1-year max-age in production, but the domain is not committed to the browser preload list; preload submission is a deliberate, manual step to be taken only once the production domain is stable. Django's `security.W021` deployment-check warning is accepted as a documented exception rather than silenced, so the underlying advice remains visible. | — | — |
 
 ---
 
