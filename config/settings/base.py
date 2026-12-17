@@ -1,0 +1,270 @@
+"""
+config/settings/base.py — Shared Django settings for spsems-backend.
+
+All environment-specific settings modules (local, test, staging, production)
+import this module and override only the values they need to change.
+
+Environment variables are read via ``django-environ``. A ``.env`` file is
+loaded only when it exists on disk; production deployments inject variables
+directly into the process environment (not via a ``.env`` file).
+
+Security note: ``SECRET_KEY`` has no hardcoded fallback here. If the env var
+is absent the process will raise an ``ImproperlyConfigured`` exception at
+startup — this is intentional.
+"""
+
+from pathlib import Path
+
+import environ
+
+# ---------------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------------
+
+# BASE_DIR points to the repository root (two levels above this file).
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
+# ---------------------------------------------------------------------------
+# django-environ setup
+# ---------------------------------------------------------------------------
+
+env = environ.Env()
+
+# Load .env only when it exists (local development convenience). Production
+# and staging must supply env vars via the process environment.
+_env_file = BASE_DIR / ".env"
+if _env_file.exists():
+    env.read_env(str(_env_file))
+
+# ---------------------------------------------------------------------------
+# Core Django settings
+# ---------------------------------------------------------------------------
+
+# SECRET_KEY must be provided via DJANGO_SECRET_KEY; no default is supplied
+# so a missing value raises an error immediately at startup.
+SECRET_KEY = env("DJANGO_SECRET_KEY")
+
+# DEBUG defaults to False; local.py overrides to True.
+DEBUG = env.bool("DJANGO_DEBUG", default=False)
+
+# ALLOWED_HOSTS defaults to empty (deny all) in base; local.py and deploy
+# environments override via DJANGO_ALLOWED_HOSTS.
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[])
+
+# ---------------------------------------------------------------------------
+# Application definition
+# ---------------------------------------------------------------------------
+
+INSTALLED_APPS = [
+    # Django built-ins
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    # Third-party
+    "rest_framework",
+    "drf_spectacular",
+    "django_filters",
+    "corsheaders",
+    # SPSEMS apps are added in later phases (e.g. apps.core in Phase 06).
+]
+
+MIDDLEWARE = [
+    # SecurityMiddleware first so it can apply security headers and HTTPS
+    # redirects before any other middleware runs.
+    "django.middleware.security.SecurityMiddleware",
+    # WhiteNoise serves static files directly from the WSGI layer; must come
+    # immediately after SecurityMiddleware.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    # CORS headers must be before SessionMiddleware / CommonMiddleware so that
+    # preflight responses are returned without hitting session machinery.
+    "corsheaders.middleware.CorsMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "config.wsgi.application"
+ASGI_APPLICATION = "config.asgi.application"
+
+# ---------------------------------------------------------------------------
+# Database
+# ---------------------------------------------------------------------------
+
+# DATABASE_URL must be provided by the deployment environment.
+# Format: postgres://USER:PASSWORD@HOST:PORT/NAME
+DATABASES = {
+    "default": env.db("DATABASE_URL"),
+}
+
+# ---------------------------------------------------------------------------
+# Cache
+# ---------------------------------------------------------------------------
+
+# REDIS_CACHE_URL must be provided by the deployment environment.
+CACHES = {
+    "default": {
+        "BACKEND": "django_redis.cache.RedisCache",
+        "LOCATION": env("REDIS_CACHE_URL"),
+        "OPTIONS": {
+            "CLIENT_CLASS": "django_redis.client.DefaultClient",
+        },
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Password hashing
+# ---------------------------------------------------------------------------
+
+# Argon2 is the primary hasher (memory-hard, resistant to GPU attacks).
+# PBKDF2 variants are kept as fallbacks for existing hashes.
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
+]
+
+# ---------------------------------------------------------------------------
+# Password validation
+# ---------------------------------------------------------------------------
+
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        # 10 characters minimum (BA rule: password policy).
+        "OPTIONS": {"min_length": 10},
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
+    },
+]
+
+# ---------------------------------------------------------------------------
+# Internationalisation
+# ---------------------------------------------------------------------------
+
+LANGUAGE_CODE = "en-gb"
+TIME_ZONE = "Africa/Lagos"
+USE_I18N = True
+USE_TZ = True
+
+# ---------------------------------------------------------------------------
+# Static files
+# ---------------------------------------------------------------------------
+
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# WhiteNoise compressed manifest storage fingerprints filenames for
+# long-lived caching and serves pre-compressed (gzip/brotli) variants.
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
+
+# ---------------------------------------------------------------------------
+# Admin
+# ---------------------------------------------------------------------------
+
+# Non-default admin URL path to reduce scanner discovery.
+# DJANGO_ADMIN_URL must include a trailing slash (e.g. "ops-admin/").
+ADMIN_URL = env("DJANGO_ADMIN_URL", default="ops-admin/")
+
+# ---------------------------------------------------------------------------
+# CORS
+# ---------------------------------------------------------------------------
+
+# Empty by default; populated in local.py and deployment environments via
+# the CORS_ALLOWED_ORIGINS env var.
+CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
+
+# ---------------------------------------------------------------------------
+# Django REST Framework
+# ---------------------------------------------------------------------------
+
+REST_FRAMEWORK = {
+    # drf-spectacular provides schema generation (Phase 13).
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # JSON-only in base; local.py adds BrowsableAPIRenderer for development.
+    "DEFAULT_RENDERER_CLASSES": [
+        "rest_framework.renderers.JSONRenderer",
+    ],
+    "DEFAULT_PARSER_CLASSES": [
+        "rest_framework.parsers.JSONParser",
+        "rest_framework.parsers.MultiPartParser",
+    ],
+}
+
+# ---------------------------------------------------------------------------
+# Structured logging (python-json-logger)
+# ---------------------------------------------------------------------------
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "json": {
+            # python-json-logger 4.x exposes the formatter as
+            # pythonjsonlogger.json.JsonFormatter (the legacy
+            # pythonjsonlogger.jsonlogger path still works but is deprecated).
+            "()": "pythonjsonlogger.json.JsonFormatter",
+            "fmt": "%(asctime)s %(name)s %(levelname)s %(message)s",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "json",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": "INFO",
+    },
+    "loggers": {
+        "django": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
+}
+
+# ---------------------------------------------------------------------------
+# Misc
+# ---------------------------------------------------------------------------
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

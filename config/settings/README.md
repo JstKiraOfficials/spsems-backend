@@ -1,0 +1,42 @@
+# config/settings/
+
+## Purpose
+
+Split Django settings package for `spsems-backend`. Each module targets a specific runtime environment. `base.py` defines all shared settings; environment-specific modules import it and override only the values that differ.
+
+---
+
+## Endpoints
+
+None. Settings files do not define endpoints.
+
+---
+
+## Related screens
+
+None.
+
+---
+
+## Others
+
+### Module inventory
+
+| Module | `DJANGO_SETTINGS_MODULE` value | Usage |
+|--------|-------------------------------|-------|
+| `base.py` | (not used directly) | Shared settings imported by all environments |
+| `local.py` | `config.settings.local` | Local developer machine; DEBUG on, console email |
+| `test.py` | `config.settings.test` | Automated test suite; fast hasher, in-memory email |
+| `staging.py` | `config.settings.staging` | Staging environment; SSL enforced, reduced HSTS |
+| `production.py` | `config.settings.production` | Production; full security headers, HSTS preload off |
+
+### Environment variables
+
+All runtime values are injected via environment variables read by `django-environ`. See `.env.example` at the repository root for the full list of required variables.
+
+### Security notes
+
+- `SECRET_KEY` has no hardcoded fallback in `base.py` or any production-facing module. The process must supply it via `DJANGO_SECRET_KEY`.
+- `DEBUG` defaults to `False` in `base.py`; `local.py` overrides it to `True`.
+- Password hashing uses Argon2 as the primary hasher; the test module substitutes `MD5PasswordHasher` for speed.
+- `SECURE_HSTS_PRELOAD` is intentionally `False` in staging and production. HSTS is enforced (1-year max-age in production), but preload-list submission is a separate manual step (see `docs/decisions-log.md`, decision 26). Django's `security.W021` deploy-check warning is a documented, accepted exception.
