@@ -34,6 +34,23 @@ None.
 
 All runtime values are injected via environment variables read by `django-environ`. See `.env.example` at the repository root for the full list of required variables.
 
+### Celery settings
+
+| Setting | Value | Purpose |
+|---|---|---|
+| `CELERY_BROKER_URL` | from `REDIS_QUEUE_URL` | Dedicated non-evicting queue Redis (AOF persistence) |
+| `CELERY_TASK_QUEUES` | `critical`, `default`, `notifications`, `files`, `reports`, `ml` | Six isolated queues; slow work never blocks time-sensitive work |
+| `CELERY_TASK_DEFAULT_QUEUE` | `default` | Queue used when a task does not specify one |
+| `CELERY_TASK_ACKS_LATE` | `True` | Acknowledge only after the task finishes |
+| `CELERY_TASK_REJECT_ON_WORKER_LOST` | `True` | Requeue the task if the worker process dies |
+| `CELERY_WORKER_PREFETCH_MULTIPLIER` | `1` | One task in flight per worker process |
+| `CELERY_TASK_TIME_LIMIT` / `CELERY_TASK_SOFT_TIME_LIMIT` | `300` / `270` | Hard / soft execution limits in seconds |
+| `CELERY_TASK_IGNORE_RESULT` / `CELERY_RESULT_BACKEND` | `True` / `None` | Results are unused; nothing is stored |
+| `CELERY_ACCEPT_CONTENT` / serializers | JSON only | Pickle remains disabled by design |
+| `CELERY_TIMEZONE` | `TIME_ZONE` (`Africa/Lagos`) | Scheduled tasks use the project timezone |
+
+The test settings module (`test.py`) forces `CELERY_TASK_ALWAYS_EAGER = True`, `CELERY_TASK_EAGER_PROPAGATES = True`, and an in-memory broker (`memory://`) so the suite never needs Redis.
+
 ### Security notes
 
 - `SECRET_KEY` has no hardcoded fallback in `base.py` or any production-facing module. The process must supply it via `DJANGO_SECRET_KEY`.
