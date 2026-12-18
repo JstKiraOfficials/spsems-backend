@@ -1,0 +1,16 @@
+# .dockerignore
+# Files and folders excluded from the Docker build context so images stay
+# small, builds stay fast, and local secrets never enter a layer.
+
+.git
+.venv
+__pycache__
+.env
+*.pyc
+.pytest_cache
+.mypy_cache
+.ruff_cache
+htmlcov
+.coverage
+staticfiles
+media

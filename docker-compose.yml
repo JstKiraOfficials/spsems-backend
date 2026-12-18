@@ -1,0 +1,170 @@
+# docker-compose.yml — local development stack for spsems-backend.
+#
+# Services: PostgreSQL 17 (matching the Supabase dev-project major), two
+# isolated Redis instances (evicting cache vs non-evicting queue broker),
+# MinIO (private bucket only), the Django web server, and the Celery worker
+# consuming all six queues.
+#
+# All credentials below are dummy local values only.
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: spsems
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d spsems"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis-cache:
+    # Pure cache: evict least-recently-used keys when memory is exhausted.
+    image: redis:8.2-alpine
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis-queue:
+    # Celery broker: never evict tasks; persist the queue across restarts.
+    image: redis:8.2-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis_queue_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio-perms:
+    # One-shot volume ownership fix: Chainguard's MinIO runs as uid 65532 and
+    # cannot write the fresh root-owned named volume until ownership is fixed.
+    # Runs as image default root purely to chown the data volume.
+    image: busybox:1.37
+    command: ["sh", "-c", "chown -R 65532:65532 /data"]
+    volumes:
+      - minio_data:/data
+    restart: "no"
+
+  minio:
+    # MinIO images were removed from Docker Hub (2026-09) and quay.io serves
+    # anonymous pulls with 401; this digest-pinned Chainguard build is the
+    # remaining anonymously pullable upstream binary distribution.
+    image: cgr.dev/chainguard/minio@sha256:2ef0154c31a4a98c80a338a39776e8797c13068bcfd9313fa77b8de95584fae5
+    # Image entrypoint is /usr/bin/minio; exec-form args therefore start at
+    # the "server" subcommand.
+    command: ["server", "/data", "--console-address", ":9001"]
+    user: "65532:65532"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    depends_on:
+      minio-perms:
+        condition: service_completed_successfully
+    healthcheck:
+      # Minimal image ships no shell/curl and the binary exposes no ready
+      # subcommand; this probe asserts the entrypoint binary still executes.
+      # True readiness is enforced by minio-init's bounded retry loop below.
+      test: ["CMD", "minio", "--version"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio-init:
+    # One-shot provisioning: create the private bucket (idempotently) and
+    # attach an explicit deny-all-anonymous bucket policy, then exit.
+    # Uses the aws-cli image (S3 API) because mc images are no longer
+    # anonymously pullable after the MinIO registry removals.
+    image: amazon/aws-cli@sha256:d65adaae3d922167c7e726bc66049180e199db21b69fe73677d4a1c134064ee6
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      # Reuse the MinIO root credentials as S3 API credentials.
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minioadmin}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      AWS_DEFAULT_REGION: us-east-1
+      # Never attempt EC2 instance metadata lookups in a local container.
+      AWS_EC2_METADATA_DISABLED: "true"
+    entrypoint: ["sh", "-c"]
+    # Provisioning script: wait for MinIO readiness, create the bucket if
+    # absent (head-bucket first — MinIO reports bucket recreation as an
+    # error, which must not be treated as failure), then attach a bucket
+    # policy that denies every anonymous action: the S3-API equivalent of
+    # "anonymous set none". Ad-hoc verification runs via docker run against
+    # the aws-cli image directly (compose run replaces this command).
+    command: >
+      set -e;
+
+      i=0;
+      until aws --endpoint-url http://minio:9000 s3api head-bucket --bucket spsems-private 2>/dev/null; do
+      aws --endpoint-url http://minio:9000 s3api create-bucket --bucket spsems-private 2>/dev/null && break;
+      i=$$((i+1)); [ $$i -ge 30 ] && exit 1; sleep 2;
+      done;
+
+      printf '%s' '{"Version":"2012-10-17","Statement":[{"Sid":"DenyAllAnonymous","Effect":"Deny","Principal":"*","Action":"s3:*","Resource":["arn:aws:s3:::spsems-private","arn:aws:s3:::spsems-private/*"]}]}' > /tmp/policy.json;
+      aws --endpoint-url http://minio:9000 s3api put-bucket-policy --bucket spsems-private --policy file:///tmp/policy.json;
+      rm -f /tmp/policy.json
+    restart: "no"
+
+  web:
+    build: .
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+    env_file:
+      - .env
+    environment:
+      # Point the app at sibling Compose services instead of host ports.
+      DATABASE_URL: postgres://postgres:postgres@db:5432/spsems
+      REDIS_CACHE_URL: redis://redis-cache:6379/0
+      REDIS_QUEUE_URL: redis://redis-queue:6379/0
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+      redis-queue:
+        condition: service_healthy
+
+  worker:
+    build: .
+    # Consume all six queues from the shared broker.
+    command: ["celery", "-A", "config", "worker", "-l", "info", "-Q", "critical,default,notifications,files,reports,ml"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/spsems
+      REDIS_CACHE_URL: redis://redis-cache:6379/0
+      REDIS_QUEUE_URL: redis://redis-queue:6379/0
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+      redis-queue:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redis_queue_data:
+  minio_data:

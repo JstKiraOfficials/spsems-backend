@@ -38,6 +38,13 @@ os.environ.setdefault(
     "redis://localhost:6379/1",
 )
 
+# Dummy queue-broker URL; overridden to a real URL in environments that need
+# it. Tests never contact the broker (eager mode below).
+os.environ.setdefault(
+    "REDIS_QUEUE_URL",
+    "redis://localhost:6380/0",
+)
+
 # ---------------------------------------------------------------------------
 # Import base settings (must come after os.environ.setdefault calls above).
 # ---------------------------------------------------------------------------
@@ -68,3 +75,14 @@ CACHES = {
         "BACKEND": "django.core.cache.backends.dummy.DummyCache",
     }
 }
+
+# ---------------------------------------------------------------------------
+# Celery — execute tasks synchronously inside the test process.
+# ---------------------------------------------------------------------------
+
+# Never require a live broker or worker for the suite to pass.
+CELERY_TASK_ALWAYS_EAGER = True
+# Surface task failures as test failures instead of swallowing them.
+CELERY_TASK_EAGER_PROPAGATES = True
+# In-process broker for any Celery machinery that still needs a URL.
+CELERY_BROKER_URL = "memory://"

@@ -16,6 +16,7 @@ startup — this is intentional.
 from pathlib import Path
 
 import environ
+from kombu import Queue as KombuQueue
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -268,3 +269,48 @@ LOGGING = {
 # ---------------------------------------------------------------------------
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# ---------------------------------------------------------------------------
+# Celery
+# ---------------------------------------------------------------------------
+
+# Broker: dedicated non-evicting Redis (redis-queue). AOF persistence is
+# enabled on that instance so queued tasks survive a broker restart.
+CELERY_BROKER_URL = env("REDIS_QUEUE_URL")
+
+# Six isolated queues so slow work (files, reports, ml) never delays
+# time-sensitive work (critical, notifications) or general traffic.
+CELERY_TASK_QUEUES = (
+    KombuQueue("critical"),
+    KombuQueue("default"),
+    KombuQueue("notifications"),
+    KombuQueue("files"),
+    KombuQueue("reports"),
+    KombuQueue("ml"),
+)
+
+# Tasks that do not name a queue land on "default".
+CELERY_TASK_DEFAULT_QUEUE = "default"
+
+# Reliability: ack only after completion; a worker crash requeues the task.
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+
+# Fair dispatch: one task in flight per worker process at a time.
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+
+# Hard/soft execution limits (seconds) guarding runaway tasks.
+CELERY_TASK_TIME_LIMIT = 300
+CELERY_TASK_SOFT_TIME_LIMIT = 270
+
+# Results are unused; do not spend broker/backend round-trips storing them.
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_RESULT_BACKEND = None
+
+# Serialization locked to JSON — pickle is disabled by design.
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+
+# Schedule tasks using the same timezone as the Django project.
+CELERY_TIMEZONE = TIME_ZONE
