@@ -38,3 +38,12 @@ None. The Django admin is an internal operations tool, not a client-facing scree
 | `config/urls.py` | Root URL configuration; mounts admin and (later) API routes |
 | `config/wsgi.py` | WSGI entry point for gunicorn (defaults to `config.settings.production`) |
 | `config/asgi.py` | ASGI entry point for uvicorn / Daphne (defaults to `config.settings.production`) |
+| `config/celery.py` | Celery app `spsems`; configured from `CELERY_*` settings with six isolated queues |
+
+### Celery
+
+The Celery application lives in `config/celery.py` and is exposed at package level as `config.celery_app`. Workers are started with `celery -A config worker -Q critical,default,notifications,files,reports,ml` (see the `worker` service in `docker-compose.yml`). Queue topology and reliability settings are defined in `config/settings/base.py`; the test settings force eager, in-memory execution.
+
+### Local Docker Compose stack
+
+`docker-compose.yml` at the repository root provides PostgreSQL 17, two isolated Redis instances (`redis-cache` with `allkeys-lru`, `redis-queue` with AOF persistence and `noeviction`), MinIO (with one-shot provisioning: a volume-ownership fix-up, then `minio-init` creating the private `spsems-private` bucket idempotently and attaching a deny-all-anonymous bucket policy), a `web` dev server, and the `worker`. See the root `README.md` for the day-to-day commands.

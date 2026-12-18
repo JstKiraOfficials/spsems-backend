@@ -58,6 +58,11 @@ dependencies = [
 
     # --- Structured logging ---
     "python-json-logger==4.2.0",
+
+    # --- Runtime utility dependency ---
+    # kombu's Redis transport imports packaging.version at worker startup;
+    # declare it explicitly so runtime-only installs include it.
+    "packaging==26.4.0",
 ]
 
 [project.optional-dependencies]
