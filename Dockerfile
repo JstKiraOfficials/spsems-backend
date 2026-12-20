@@ -11,7 +11,9 @@
 # ---------------------------------------------------------------------------
 # Stage 1 — builder
 # ---------------------------------------------------------------------------
-FROM python:3.12-slim AS builder
+# Digest-pinned base: the mutable 3.12-slim tag drifts and can re-introduce
+# fixed OS CVEs between builds; this index digest pins the 2026-12-19 tag.
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS builder
 
 # All pinned dependencies ship prebuilt manylinux wheels (psycopg[binary]
 # bundles libpq; Pillow/argon2-cffi ship wheels), so no apt toolchain is
@@ -34,7 +36,8 @@ RUN pip install --no-cache-dir .
 # ---------------------------------------------------------------------------
 # Stage 2 — runtime
 # ---------------------------------------------------------------------------
-FROM python:3.12-slim AS runtime
+# Same digest pin as the builder stage (see the comment above).
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS runtime
 
 # Runtime OS deps: none — every dependency is wheel-bundled and no runtime
 # tool needs curl (service healthchecks run in their own images).
