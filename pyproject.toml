@@ -180,6 +180,8 @@ module = [
     "moto.*",
     "pythonjsonlogger.*",
     "responses.*",
+    "boto3.*",
+    "botocore.*",
 ]
 ignore_missing_imports = true
 

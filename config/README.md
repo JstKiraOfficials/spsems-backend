@@ -8,11 +8,12 @@ Django project configuration package for `spsems-backend`. Contains the root URL
 
 ## Endpoints
 
-| Path | Description |
-|------|-------------|
-| `/<DJANGO_ADMIN_URL>` | Django admin site (default `ops-admin/`); path is configurable via env var to reduce scanner exposure |
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/healthz` | Liveness probe — returns `{"status":"ok"}` with no auth and no DB check |
+| `GET` | `/readyz` | Readiness probe — checks PostgreSQL (`SELECT 1`), cache Redis, and queue Redis; returns 200 all ok or 503 `{"status":"unavailable","checks":{...}}` |
 
-All API endpoints under `/api/v1/` are added in later phases and mounted here via `include()`.
+All `/api/v1/` endpoints are added in later phases.
 
 ---
 

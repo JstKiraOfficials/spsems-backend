@@ -36,7 +36,7 @@ from rest_framework.test import APIRequestFactory
 from apps.core import tenancy
 from apps.core.api.exceptions import ConflictError, exception_handler
 from apps.core.api.permissions import DenyAll
-from apps.core.api.views import BaseAPIView
+from apps.core.api.views import BaseAPIView, CoreViewMixin
 from apps.core.logging import get_request_id
 from apps.core.middleware import RequestIDMiddleware, TenantContextMiddleware
 from apps.core.tenancy import TenantContextMissing, TenantMismatch
@@ -301,10 +301,16 @@ class TestTenantContextActivation:
 
     def test_authenticated_user_with_institution_activates_context(self) -> None:
         """
-        An authenticated user with ``institution_id`` activates tenant context.
+        CoreViewMixin.initial activates tenant context from request.user.
+
+        Purpose:
+            Exercises the mixin logic directly, bypassing DRF's Request
+            wrapper (which replaces request.user during authentication); a
+            full request-path integration test arrives with the real
+            authentication backend in Phase 17.
 
         Raises:
-            AssertionError: when ``current_institution_id`` returns a wrong value.
+            AssertionError: when the tenant context is not activated.
         """
         inst_id = uuid.uuid4()
 
@@ -312,21 +318,20 @@ class TestTenantContextActivation:
             is_authenticated = True
             institution_id = inst_id
 
-        class _TestView(BaseAPIView):
-            permission_classes = [AllowAny]
-            # Disable DRF authentication so it never overwrites request.user.
-            authentication_classes: list[Any] = []
+        # Minimal sibling base so super().initial(...) inside the mixin
+        # resolves to a real no-op instead of requiring the DRF pipeline.
+        class _InitialBase:
+            def initial(self, request: Any, *args: Any, **kwargs: Any) -> None:
+                """No-op stand-in for DRF's initialisation phase."""
 
-            def get(self, request: Any) -> Response:
-                return Response({"ok": True})
+        class _ProbeView(_InitialBase, CoreViewMixin):
+            """Composition used purely to invoke the mixin's initial()."""
 
-        factory = APIRequestFactory()
-        request = factory.get("/")
-        # Set the user before the view processes it; with authentication_classes=[]
-        # DRF skips authentication and leaves request.user as supplied.
-        request.user = _MockUser()  # type: ignore[assignment]
-        view = _TestView.as_view()
-        view(request)
+        mock_request = MagicMock()
+        mock_request.user = _MockUser()
+
+        _ProbeView().initial(mock_request)
+
         assert tenancy.current_institution_id() == inst_id
 
     def test_anonymous_user_leaves_context_empty(self) -> None:

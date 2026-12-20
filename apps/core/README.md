@@ -29,7 +29,8 @@ None. Core behaviour surfaces indirectly through every authenticated screen serv
 | `identifiers.py` | `normalise_identifier`, `build_username`, `build_platform_username` |
 | `logging.py` | `RequestIDFilter`, `set_request_id`, `get_request_id`, `reset_request_id` |
 | `middleware.py` | `RequestIDMiddleware` (first in MIDDLEWARE), `TenantContextMiddleware` (after AuthenticationMiddleware) |
-| `views.py` | `handler404` and `handler500` returning the standard JSON error envelope |
+| `views.py` | `healthz` (liveness, GET /healthz), `readyz` (readiness, GET /readyz, checks DB + Redis×2), `handler404`, `handler500` |
+| `storage.py` | `PrivateStorage` (S3Boto3Storage, no ACL, querystring auth), `build_key`, `presigned_upload`, `presigned_download` |
 | `api/` | `ConflictError`, `exception_handler`, `DenyAll`, `DefaultCursorPagination`, `BaseAPIView`, `BaseGenericAPIView`, `BaseGenericViewSet` |
 
 ### Invariants
@@ -39,6 +40,13 @@ None. Core behaviour surfaces indirectly through every authenticated screen serv
 - `TenantModel.save` assigns the active institution to new rows and rejects cross-institution saves with `TenantMismatch`.
 - All models are abstract, so this app produces no migrations.
 
-### Settings consumed
+### Storage settings consumed
 
-`SPSEMS_INSTITUTION_MODEL`, `SPSEMS_DEPARTMENT_MODEL` (string references resolved at runtime via `apps.get_model`, never domain imports).
+| Setting | Purpose |
+|---|---|
+| `STORAGE_ENDPOINT_URL` | S3-compatible endpoint (empty = AWS SDK default; set to `http://localhost:9000` for MinIO) |
+| `STORAGE_ACCESS_KEY_ID` / `STORAGE_SECRET_ACCESS_KEY` | Bucket credentials (use MinIO admin creds locally; IAM role in production) |
+| `STORAGE_PRIVATE_BUCKET` | Default bucket name (`spsems-private`) |
+| `STORAGE_REGION` | AWS/MinIO region (`us-east-1`) |
+
+All buckets are private (`default_acl=None`, `querystring_auth=True`). Never grant public-read ACL.

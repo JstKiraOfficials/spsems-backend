@@ -197,12 +197,30 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # long-lived caching and serves pre-compressed (gzip/brotli) variants.
 STORAGES = {
     "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        # Private S3-compatible storage for user uploads (Phase 08).
+        "BACKEND": "apps.core.storage.PrivateStorage",
     },
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
 }
+
+# ---------------------------------------------------------------------------
+# S3-compatible object storage (MinIO locally, AWS S3 or Supabase Storage in
+# production). All buckets are private; presigned URLs are used for access.
+# ---------------------------------------------------------------------------
+
+# S3 endpoint — empty in production (uses AWS SDK default); points at MinIO
+# for local development and staging.
+AWS_S3_ENDPOINT_URL = env("STORAGE_ENDPOINT_URL", default="")
+AWS_ACCESS_KEY_ID = env("STORAGE_ACCESS_KEY_ID", default="")
+AWS_SECRET_ACCESS_KEY = env("STORAGE_SECRET_ACCESS_KEY", default="")
+AWS_STORAGE_BUCKET_NAME = env("STORAGE_PRIVATE_BUCKET", default="spsems-private")
+AWS_S3_REGION_NAME = env("STORAGE_REGION", default="us-east-1")
+# SigV4 is required for presigned URLs with custom endpoints such as MinIO.
+AWS_S3_SIGNATURE_VERSION = "s3v4"
+# Path-style addressing is required for MinIO; AWS S3 also supports it.
+AWS_S3_ADDRESSING_STYLE = "path"
 
 # ---------------------------------------------------------------------------
 # Tenant model references (string-only; see docs/decisions-log.md, row 10)

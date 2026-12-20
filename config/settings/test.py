@@ -45,6 +45,14 @@ os.environ.setdefault(
     "redis://localhost:6380/0",
 )
 
+# Storage env vars — point at a fake endpoint so moto/mocking works without
+# any real credentials or network calls.
+os.environ.setdefault("STORAGE_ENDPOINT_URL", "http://localhost:9000")
+os.environ.setdefault("STORAGE_ACCESS_KEY_ID", "test-access-key")
+os.environ.setdefault("STORAGE_SECRET_ACCESS_KEY", "test-secret-key")
+os.environ.setdefault("STORAGE_PRIVATE_BUCKET", "spsems-private")
+os.environ.setdefault("STORAGE_REGION", "us-east-1")
+
 # ---------------------------------------------------------------------------
 # Import base settings (must come after os.environ.setdefault calls above).
 # ---------------------------------------------------------------------------
