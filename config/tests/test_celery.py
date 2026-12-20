@@ -62,9 +62,9 @@ class TestCeleryQueues:
             f"Queue set mismatch. Expected exactly {sorted(expected_names)}, "
             f"got: {sorted(queue_names)}"
         )
-        assert base.CELERY_TASK_DEFAULT_QUEUE == "default", (
-            "CELERY_TASK_DEFAULT_QUEUE must be 'default'."
-        )
+        assert (
+            base.CELERY_TASK_DEFAULT_QUEUE == "default"
+        ), "CELERY_TASK_DEFAULT_QUEUE must be 'default'."
 
 
 class TestCeleryReliabilitySettings:
@@ -86,25 +86,15 @@ class TestCeleryReliabilitySettings:
             AssertionError: if any of the reliability settings deviates.
         """
         # Late acks + reject-on-worker-lost give at-least-once execution.
-        assert base.CELERY_TASK_ACKS_LATE is True, (
-            "CELERY_TASK_ACKS_LATE must be True."
-        )
-        assert base.CELERY_TASK_REJECT_ON_WORKER_LOST is True, (
-            "CELERY_TASK_REJECT_ON_WORKER_LOST must be True."
-        )
+        assert base.CELERY_TASK_ACKS_LATE is True, "CELERY_TASK_ACKS_LATE must be True."
+        assert (
+            base.CELERY_TASK_REJECT_ON_WORKER_LOST is True
+        ), "CELERY_TASK_REJECT_ON_WORKER_LOST must be True."
 
         # Results are unused; nothing must persist them anywhere.
-        assert base.CELERY_TASK_IGNORE_RESULT is True, (
-            "CELERY_TASK_IGNORE_RESULT must be True."
-        )
-        assert base.CELERY_RESULT_BACKEND is None, (
-            "CELERY_RESULT_BACKEND must be None."
-        )
+        assert base.CELERY_TASK_IGNORE_RESULT is True, "CELERY_TASK_IGNORE_RESULT must be True."
+        assert base.CELERY_RESULT_BACKEND is None, "CELERY_RESULT_BACKEND must be None."
 
         # Hard and soft limits bound runaway tasks (5 min hard, 4.5 min soft).
-        assert base.CELERY_TASK_TIME_LIMIT == 300, (
-            "CELERY_TASK_TIME_LIMIT must be 300."
-        )
-        assert base.CELERY_TASK_SOFT_TIME_LIMIT == 270, (
-            "CELERY_TASK_SOFT_TIME_LIMIT must be 270."
-        )
+        assert base.CELERY_TASK_TIME_LIMIT == 300, "CELERY_TASK_TIME_LIMIT must be 300."
+        assert base.CELERY_TASK_SOFT_TIME_LIMIT == 270, "CELERY_TASK_SOFT_TIME_LIMIT must be 270."

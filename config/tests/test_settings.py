@@ -11,6 +11,7 @@ the hasher list or weakening the minimum password length.
 
 import os
 import types
+from typing import Any, cast
 
 import pytest
 
@@ -40,9 +41,7 @@ def _load_production_settings() -> types.ModuleType:
     }
 
     # Inject the minimum required env vars for production settings to load.
-    os.environ["DJANGO_SECRET_KEY"] = (
-        "test-production-secret-key-at-least-50-chars-spsems-12345"
-    )
+    os.environ["DJANGO_SECRET_KEY"] = "test-production-secret-key-at-least-50-chars-spsems-12345"
     os.environ["DATABASE_URL"] = "postgres://u:p@localhost:5432/db"
     os.environ["REDIS_CACHE_URL"] = "redis://localhost:6379/0"
     os.environ["DJANGO_ALLOWED_HOSTS"] = "api.example.com"
@@ -82,9 +81,7 @@ class TestPasswordHashers:
         # which is the active settings module during pytest).
         import config.settings.base as base
 
-        assert base.PASSWORD_HASHERS[0] == (
-            "django.contrib.auth.hashers.Argon2PasswordHasher"
-        ), (
+        assert base.PASSWORD_HASHERS[0] == ("django.contrib.auth.hashers.Argon2PasswordHasher"), (
             "Argon2PasswordHasher must be the primary password hasher. "
             f"Got: {base.PASSWORD_HASHERS[0]}"
         )
@@ -106,26 +103,24 @@ class TestPasswordValidators:
         """
         import config.settings.base as base
 
+        # Settings lists heterogeneous validator dicts; narrow them to typed
+        # mappings so subscript access satisfies strict static checks.
+        validators = cast("list[dict[str, Any]]", base.AUTH_PASSWORD_VALIDATORS)
+
         # Find the MinimumLengthValidator entry in the validators list.
         minimum_length_validator = next(
-            (
-                v
-                for v in base.AUTH_PASSWORD_VALIDATORS
-                if "MinimumLengthValidator" in v["NAME"]
-            ),
+            (v for v in validators if "MinimumLengthValidator" in v["NAME"]),
             None,
         )
 
-        assert minimum_length_validator is not None, (
-            "MinimumLengthValidator must be present in AUTH_PASSWORD_VALIDATORS."
-        )
+        assert (
+            minimum_length_validator is not None
+        ), "MinimumLengthValidator must be present in AUTH_PASSWORD_VALIDATORS."
 
-        actual_min_length = minimum_length_validator.get("OPTIONS", {}).get(
-            "min_length"
-        )
-        assert actual_min_length == 10, (
-            f"MinimumLengthValidator min_length must be 10, got: {actual_min_length}"
-        )
+        actual_min_length = minimum_length_validator.get("OPTIONS", {}).get("min_length")
+        assert (
+            actual_min_length == 10
+        ), f"MinimumLengthValidator min_length must be 10, got: {actual_min_length}"
 
 
 @pytest.fixture(scope="session")
@@ -170,9 +165,9 @@ class TestProductionSecurityFlags:
         Raises:
             AssertionError: if the value differs from 31 536 000.
         """
-        assert prod.SECURE_HSTS_SECONDS == 31536000, (
-            f"SECURE_HSTS_SECONDS must be 31536000, got: {prod.SECURE_HSTS_SECONDS}"
-        )
+        assert (
+            prod.SECURE_HSTS_SECONDS == 31536000
+        ), f"SECURE_HSTS_SECONDS must be 31536000, got: {prod.SECURE_HSTS_SECONDS}"
 
     def test_session_cookie_secure(self, prod: types.ModuleType) -> None:
         """
@@ -186,9 +181,9 @@ class TestProductionSecurityFlags:
         Raises:
             AssertionError: if the value is not True.
         """
-        assert prod.SESSION_COOKIE_SECURE is True, (
-            "SESSION_COOKIE_SECURE must be True in production settings."
-        )
+        assert (
+            prod.SESSION_COOKIE_SECURE is True
+        ), "SESSION_COOKIE_SECURE must be True in production settings."
 
     def test_csrf_cookie_secure(self, prod: types.ModuleType) -> None:
         """
@@ -202,9 +197,9 @@ class TestProductionSecurityFlags:
         Raises:
             AssertionError: if the value is not True.
         """
-        assert prod.CSRF_COOKIE_SECURE is True, (
-            "CSRF_COOKIE_SECURE must be True in production settings."
-        )
+        assert (
+            prod.CSRF_COOKIE_SECURE is True
+        ), "CSRF_COOKIE_SECURE must be True in production settings."
 
     def test_ssl_redirect_is_enabled(self, prod: types.ModuleType) -> None:
         """
@@ -220,6 +215,6 @@ class TestProductionSecurityFlags:
         Raises:
             AssertionError: if the value is not True.
         """
-        assert prod.SECURE_SSL_REDIRECT is True, (
-            "SECURE_SSL_REDIRECT must be True in production settings."
-        )
+        assert (
+            prod.SECURE_SSL_REDIRECT is True
+        ), "SECURE_SSL_REDIRECT must be True in production settings."

@@ -120,7 +120,9 @@ select = ["E", "F", "W", "I", "B", "UP", "DJ", "S", "C4", "SIM"]
 
 [tool.ruff.lint.per-file-ignores]
 # S101: assert statements are expected in tests.
-"**/tests/**" = ["S101"]
+# S105/S106 under tests/**: settings-loading tests deliberately inject dummy
+# secret-shaped literals (never real credentials) into os.environ.
+"**/tests/**" = ["S101", "S105", "S106"]
 "conftest.py" = ["S101"]
 
 # ---------------------------------------------------------------------------
@@ -145,3 +147,43 @@ omit = [
 
 [tool.coverage.report]
 skip_empty = true
+
+# ---------------------------------------------------------------------------
+# Mypy — static typing with the Django and DRF stub plugins.
+# ---------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+# Plugins supply model/serializer type inference; both come from the pinned
+# django-stubs / djangorestframework-stubs dev dependencies.
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+exclude = ["migrations/"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+check_untyped_defs = true
+
+[tool.django-stubs]
+# The test settings module injects dummy env vars, so the plugin can import
+# settings without a .env file or live services.
+django_settings_module = "config.settings.test"
+
+# Third-party packages that ship no stubs: silence missing-import errors for
+# exactly these modules and nothing else.
+[[tool.mypy.overrides]]
+module = [
+    "celery.*",
+    "kombu.*",
+    "environ.*",
+    "storages.*",
+    "axes.*",
+    "django_otp.*",
+    "factory.*",
+    "moto.*",
+    "pythonjsonlogger.*",
+    "responses.*",
+]
+ignore_missing_imports = true
+
+# Core domain code must declare parameter and return types on every function.
+[[tool.mypy.overrides]]
+module = ["apps.core.*", "apps.*.services.*", "apps.*.selectors.*"]
+disallow_untyped_defs = true
