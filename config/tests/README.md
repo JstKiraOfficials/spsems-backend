@@ -26,6 +26,7 @@ None.
 |---|---|
 | `test_settings.py` | Argon2 primary hasher, minimum password length, production security flags |
 | `test_celery.py` | Six isolated queues and Celery reliability settings (late acks, time limits, no result backend) |
+| `test_import_coverage.py` | Import-smoke tests keeping every settings environment module and `config.urls` import-clean and counted toward the CI coverage floor |
 
 ### Running the tests
 

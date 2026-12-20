@@ -26,6 +26,6 @@ None (internal / repository operations only).
 |---|---|---|
 | `pull_request_template.md` | Phase 00 | Standard PR template: phase title, summary, acceptance checklist, deviations, and API changes |
 | `dependabot.yml` | Phase 00 | Weekly dependency update checks for `pip`, `github-actions`, and `docker` |
-| `workflows/` | Phase 05 | CI pipeline definitions (lint, type-check, test, build) |
+| `workflows/` | Phase 05 | `ci.yml` pipeline with `lint`, `types`, `test`, `deploy-check`, `security`, and `image` jobs, plus the folder's own `README.md` documenting required status checks and the pinning policy |
 
 All files in this folder are repository-operations tooling and do not affect application runtime behaviour.

@@ -64,3 +64,10 @@ X_FRAME_OPTIONS = "DENY"
 
 # Must include the production API domain and the web client origin.
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+
+# Suppress exactly one advisory deployment check: security.W021 asks for
+# SECURE_HSTS_PRELOAD = True, which is deliberately not enabled (see
+# docs/decisions-log.md, decision 26). CI runs `check --deploy` with
+# --fail-level WARNING, so the accepted exception is silenced here rather
+# than weakening the gate. Nothing else is suppressed.
+SILENCED_SYSTEM_CHECKS = ["security.W021"]

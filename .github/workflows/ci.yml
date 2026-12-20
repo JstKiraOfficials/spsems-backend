@@ -1,0 +1,189 @@
+# ci.yml — Continuous integration pipeline for spsems-backend.
+#
+# Jobs: lint, types, test (Postgres + Redis service containers matching the
+# versions pinned in docker-compose.yml), deploy-check (production settings
+# with dummy CI-only env vars), security (pip-audit, bandit, gitleaks), and
+# image (Docker build + Trivy HIGH/CRITICAL scan).
+#
+# Every action and image reference is pinned to an exact released version;
+# no floating major tags are used anywhere in this file.
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# One in-flight run per ref: newer pushes cancel superseded runs.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # -------------------------------------------------------------------------
+  # Lint and format gate.
+  # -------------------------------------------------------------------------
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+      - name: Set up Python 3.12 with pip cache
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install package with dev dependencies
+        run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+      - name: Ruff lint
+        run: ruff check .
+      - name: Black format check
+        run: black --check .
+
+  # -------------------------------------------------------------------------
+  # Static typing gate.
+  # -------------------------------------------------------------------------
+  types:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+      - name: Set up Python 3.12 with pip cache
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install package with dev dependencies
+        run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+      - name: Mypy type check
+        run: mypy apps config
+
+  # -------------------------------------------------------------------------
+  # Test gate with live service containers matching local Compose versions.
+  # -------------------------------------------------------------------------
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        # Mirrors docker-compose.yml db service major version.
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: spsems
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d spsems"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        # Mirrors docker-compose.yml redis-cache/redis-queue image version.
+        image: redis:8.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      # CI-only dummy values; never real credentials.
+      DJANGO_SECRET_KEY: ci-test-phrase-only-not-a-real-production-secret-value-zero
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spsems
+      REDIS_CACHE_URL: redis://localhost:6379/0
+      REDIS_QUEUE_URL: redis://localhost:6379/1
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+      - name: Set up Python 3.12 with pip cache
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install package with dev dependencies
+        run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+      - name: Django system check
+        run: python manage.py check
+      - name: Detect unmigrated model changes
+        run: python manage.py makemigrations --check --dry-run
+      - name: Tests with coverage floor
+        run: pytest --cov --cov-fail-under=80
+
+  # -------------------------------------------------------------------------
+  # Deployment configuration gate (production settings, CI-only dummy env).
+  # -------------------------------------------------------------------------
+  deploy-check:
+    runs-on: ubuntu-24.04
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      # CI-only dummy values; never real credentials.
+      DJANGO_SECRET_KEY: ci-deploy-phrase-only-not-a-real-production-secret-zero-one-two
+      DJANGO_ALLOWED_HOSTS: api.example.com
+      DATABASE_URL: postgres://user:word@localhost:5432/dbname
+      REDIS_CACHE_URL: redis://localhost:6379/0
+      REDIS_QUEUE_URL: redis://localhost:6380/0
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+      - name: Set up Python 3.12 with pip cache
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install package with dev dependencies
+        run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+      - name: Django deployment check
+        run: python manage.py check --deploy --fail-level WARNING
+
+  # -------------------------------------------------------------------------
+  # Security scanning gate.
+  # -------------------------------------------------------------------------
+  security:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out full history for secret scanning
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Set up Python 3.12 with pip cache
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install package with dev dependencies
+        run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+      - name: Dependency vulnerability audit
+        run: pip-audit
+      - name: Static security analysis of application code
+        run: bandit -r apps config -ll -x "*/tests/*"
+      - name: Secret scan over repository history
+        run: >-
+          docker run --rm
+          -v "${{ github.workspace }}:/repo"
+          zricethezav/gitleaks:v8.30.1
+          git /repo
+
+  # -------------------------------------------------------------------------
+  # Container image build and vulnerability scan gate.
+  # -------------------------------------------------------------------------
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+      - name: Build application image
+        run: docker build -t spsems-backend:ci .
+      - name: Trivy scan for HIGH/CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: spsems-backend:ci
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: 1

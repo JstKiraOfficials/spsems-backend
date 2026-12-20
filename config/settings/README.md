@@ -56,4 +56,4 @@ The test settings module (`test.py`) forces `CELERY_TASK_ALWAYS_EAGER = True`, `
 - `SECRET_KEY` has no hardcoded fallback in `base.py` or any production-facing module. The process must supply it via `DJANGO_SECRET_KEY`.
 - `DEBUG` defaults to `False` in `base.py`; `local.py` overrides it to `True`.
 - Password hashing uses Argon2 as the primary hasher; the test module substitutes `MD5PasswordHasher` for speed.
-- `SECURE_HSTS_PRELOAD` is intentionally `False` in staging and production. HSTS is enforced (1-year max-age in production), but preload-list submission is a separate manual step (see `docs/decisions-log.md`, decision 26). Django's `security.W021` deploy-check warning is a documented, accepted exception.
+- `SECURE_HSTS_PRELOAD` is intentionally `False` in staging and production. HSTS is enforced (1-year max-age in production), but preload-list submission is a separate manual step (see `docs/decisions-log.md`, decision 26). Because CI gates deployment checks at `--fail-level WARNING`, production settings silence exactly this one advisory (`security.W021`) via `SILENCED_SYSTEM_CHECKS`; no other check is suppressed.
