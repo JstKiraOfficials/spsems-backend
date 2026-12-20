@@ -63,6 +63,13 @@ dependencies = [
     # kombu's Redis transport imports packaging.version at worker startup;
     # declare it explicitly so runtime-only installs include it.
     "packaging==26.4.0",
+
+    # --- Typing runtime shim ---
+    # apps.core CoreConfig.ready() applies django_stubs_ext.monkeypatch() so
+    # generic Manager/QuerySet annotations evaluate at runtime; the full
+    # django-stubs package remains dev-only. Without this shim the production
+    # image cannot import apps.core (collectstatic fails at build time).
+    "django-stubs-ext==6.1.3",
 ]
 
 [project.optional-dependencies]
