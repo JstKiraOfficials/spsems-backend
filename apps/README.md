@@ -22,7 +22,7 @@ All Next.js web and Flutter mobile screens are served indirectly through the sub
 
 ### App isolation rules
 
-1. Apps must not import directly from sibling apps at module level. Use Django signals, service calls, or the settings-based swappable model pattern (`SPSEMS_*_MODEL`) to decouple apps.
+All apps must not import directly from sibling apps at module level; see the isolation rules below. Only `apps/core` currently exists; each remaining app arrives in its listed phase.
 2. Each app owns its own models, migrations, serializers, views, services, selectors, and tests. Cross-app queries go through public service or selector functions only.
 3. Every app directory must contain a `README.md` following the four-section standard defined in `docs/documentation-standard.md`.
 

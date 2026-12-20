@@ -69,6 +69,8 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "django_filters",
     "corsheaders",
+    # SPSEMS core app: abstract tenant-aware base models (Phase 06+).
+    "apps.core",
     # SPSEMS apps are added in later phases (e.g. apps.core in Phase 06).
 ]
 
@@ -195,6 +197,16 @@ STORAGES = {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
 }
+
+# ---------------------------------------------------------------------------
+# Tenant model references (string-only; see docs/decisions-log.md, row 10)
+# ---------------------------------------------------------------------------
+
+# apps.core must never import domain apps; it reaches the tenant models only
+# through these swappable-style settings strings. The institutions app that
+# satisfies them is introduced in Phase 09.
+SPSEMS_INSTITUTION_MODEL = "institutions.Institution"
+SPSEMS_DEPARTMENT_MODEL = "institutions.Department"
 
 # ---------------------------------------------------------------------------
 # Admin

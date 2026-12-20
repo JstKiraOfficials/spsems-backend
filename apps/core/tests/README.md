@@ -1,0 +1,30 @@
+# apps/core/tests/
+
+## Purpose
+
+Tests for the core app's tenant context, identifier normalisation, and module import health. These tests are intentionally database-free; concrete tenant model and manager behaviour is exercised from Phase 09 onward, once the institutions app provides real tenant rows.
+
+---
+
+## Endpoints
+
+None. Tests only.
+
+---
+
+## Related screens
+
+None.
+
+---
+
+## Others
+
+### Test inventory
+
+| Test module | What it covers |
+|---|---|
+| `test_tenancy.py` | Activation/clearing, nesting-safe `use_institution` restoration (including the exception path), mandatory cross-tenant reason with the `cross_tenant_access` WARNING audit event, and import-smoke coverage for `core.models`/`core.apps` |
+| `test_identifiers.py` | Whitespace stripping/collapse, uppercasing, empty/overlong/control-character rejection, and composite username builders |
+
+The repository-root `conftest.py` autouse fixture clears tenant context after every test, so no test can leak institution or cross-tenant state.
