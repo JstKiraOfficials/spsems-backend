@@ -51,6 +51,10 @@ All runtime values are injected via environment variables read by `django-enviro
 
 The test settings module (`test.py`) forces `CELERY_TASK_ALWAYS_EAGER = True`, `CELERY_TASK_EAGER_PROPAGATES = True`, and an in-memory broker (`memory://`) so the suite never needs Redis.
 
+### Installed apps
+
+`apps.core` (Phase 06 abstract bases, tenancy, API foundations, storage, health) and `apps.institutions` (Phase 09 concrete tenant hierarchy) are enabled in `base.py`; later phases append their domain apps here. Domain apps never import each other directly — cross-app model references flow through the `SPSEMS_*_MODEL` settings strings.
+
 ### Security notes
 
 - `SECRET_KEY` has no hardcoded fallback in `base.py` or any production-facing module. The process must supply it via `DJANGO_SECRET_KEY`.

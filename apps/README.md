@@ -30,8 +30,8 @@ All apps must not import directly from sibling apps at module level; see the iso
 
 | App | Phase | Description |
 |-----|-------|-------------|
-| `apps/core` | Phase 06 | Base models, tenant context, shared utilities |
-| `apps/institutions` | Phase 09 | Institution, Faculty, Department models |
+| `apps/core` | Phase 06 | Base models, tenant context, shared utilities, API foundations, storage, health |
+| `apps/institutions` | Phase 09 | Institution, Faculty, Department models (concrete tenant hierarchy) |
 | `apps/accounts` | Phase 10 | User model and role assignments |
 | `apps/notifications` | Phase 53 | In-app and email notifications |
 | `apps/projects` | Phase 46 | Project lifecycle and proposals |

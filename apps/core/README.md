@@ -32,6 +32,7 @@ None. Core behaviour surfaces indirectly through every authenticated screen serv
 | `views.py` | `healthz` (liveness, GET /healthz), `readyz` (readiness, GET /readyz, checks DB + Redis×2), `handler404`, `handler500` |
 | `storage.py` | `PrivateStorage` (S3Boto3Storage, no ACL, querystring auth), `build_key`, `presigned_upload`, `presigned_download` |
 | `api/` | `ConflictError`, `exception_handler`, `DenyAll`, `DefaultCursorPagination`, `BaseAPIView`, `BaseGenericAPIView`, `BaseGenericViewSet` |
+| `tests/factories.py` | Shared tenant-aware `TenantDjangoModelFactory` base reused by every domain app's factories |
 
 ### Invariants
 

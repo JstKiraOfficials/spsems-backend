@@ -71,7 +71,8 @@ INSTALLED_APPS = [
     "corsheaders",
     # SPSEMS core app: abstract tenant-aware base models (Phase 06+).
     "apps.core",
-    # SPSEMS apps are added in later phases (e.g. apps.core in Phase 06).
+    # Institutions app: concrete tenant hierarchy (Phase 09).
+    "apps.institutions",
 ]
 
 MIDDLEWARE = [
