@@ -320,11 +320,13 @@ class TestTenantContextActivation:
 
         # Minimal sibling base so super().initial(...) inside the mixin
         # resolves to a real no-op instead of requiring the DRF pipeline.
+        # Base order matters: CoreViewMixin must come FIRST so its initial()
+        # is selected by the MRO; its super() then dispatches to _InitialBase.
         class _InitialBase:
             def initial(self, request: Any, *args: Any, **kwargs: Any) -> None:
                 """No-op stand-in for DRF's initialisation phase."""
 
-        class _ProbeView(_InitialBase, CoreViewMixin):
+        class _ProbeView(CoreViewMixin, _InitialBase):
             """Composition used purely to invoke the mixin's initial()."""
 
         mock_request = MagicMock()
