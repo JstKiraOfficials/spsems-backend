@@ -35,7 +35,7 @@ None. The Django admin is an internal operations tool, not a client-facing scree
 
 | File | Purpose |
 |------|---------|
-| `config/urls.py` | Root URL configuration; mounts admin and (later) API routes |
+| `config/urls.py` | Root URL configuration; mounts admin, wires JSON handler404/handler500, and (later) API routes |
 | `config/wsgi.py` | WSGI entry point for gunicorn (defaults to `config.settings.production`) |
 | `config/asgi.py` | ASGI entry point for uvicorn / Daphne (defaults to `config.settings.production`) |
 | `config/celery.py` | Celery app `spsems`; configured from `CELERY_*` settings with six isolated queues |

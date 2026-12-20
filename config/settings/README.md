@@ -57,3 +57,5 @@ The test settings module (`test.py`) forces `CELERY_TASK_ALWAYS_EAGER = True`, `
 - `DEBUG` defaults to `False` in `base.py`; `local.py` overrides it to `True`.
 - Password hashing uses Argon2 as the primary hasher; the test module substitutes `MD5PasswordHasher` for speed.
 - `SECURE_HSTS_PRELOAD` is intentionally `False` in staging and production. HSTS is enforced (1-year max-age in production), but preload-list submission is a separate manual step (see `docs/decisions-log.md`, decision 26). Because CI gates deployment checks at `--fail-level WARNING`, production settings silence exactly this one advisory (`security.W021`) via `SILENCED_SYSTEM_CHECKS`; no other check is suppressed.
+- `DEFAULT_PERMISSION_CLASSES = [DenyAll]` — the entire API is closed by default; every view must declare its own permission classes explicitly (Phase 07).
+- `RequestIDMiddleware` is first in `MIDDLEWARE`; `TenantContextMiddleware` runs immediately after `AuthenticationMiddleware` (Phase 07).

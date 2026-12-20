@@ -27,6 +27,10 @@ None. Core behaviour surfaces indirectly through every authenticated screen serv
 | `tenancy.py` | `activate` / `deactivate` / `current_institution_id` / `use_institution` / `cross_tenant` / `is_cross_tenant`, plus `TenantContextMissing` and `TenantMismatch` |
 | `models.py` | Abstract `BaseModel` (UUID pk + audit timestamps), `TenantModel` with tenant-scoped manager and save guards, `DepartmentScopedModel` with department/institution consistency checks |
 | `identifiers.py` | `normalise_identifier`, `build_username`, `build_platform_username` |
+| `logging.py` | `RequestIDFilter`, `set_request_id`, `get_request_id`, `reset_request_id` |
+| `middleware.py` | `RequestIDMiddleware` (first in MIDDLEWARE), `TenantContextMiddleware` (after AuthenticationMiddleware) |
+| `views.py` | `handler404` and `handler500` returning the standard JSON error envelope |
+| `api/` | `ConflictError`, `exception_handler`, `DenyAll`, `DefaultCursorPagination`, `BaseAPIView`, `BaseGenericAPIView`, `BaseGenericViewSet` |
 
 ### Invariants
 

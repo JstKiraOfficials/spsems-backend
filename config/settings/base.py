@@ -75,7 +75,10 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-    # SecurityMiddleware first so it can apply security headers and HTTPS
+    # RequestIDMiddleware must be first so the correlation ID is available to
+    # all downstream middleware, views, and log records.
+    "apps.core.middleware.RequestIDMiddleware",
+    # SecurityMiddleware second so it can apply security headers and HTTPS
     # redirects before any other middleware runs.
     "django.middleware.security.SecurityMiddleware",
     # WhiteNoise serves static files directly from the WSGI layer; must come
@@ -88,6 +91,9 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # TenantContextMiddleware clears tenant state before/after every request;
+    # actual activation happens in CoreViewMixin after authentication.
+    "apps.core.middleware.TenantContextMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -231,6 +237,17 @@ CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
 REST_FRAMEWORK = {
     # drf-spectacular provides schema generation (Phase 13).
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # Standard error envelope: code, message, details, request_id.
+    "EXCEPTION_HANDLER": "apps.core.api.exceptions.exception_handler",
+    # Deny-by-default: every view must explicitly declare its permissions.
+    "DEFAULT_PERMISSION_CLASSES": ["apps.core.api.permissions.DenyAll"],
+    # No authentication configured globally; each view/app adds its own.
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    # Cursor pagination mirrors docker-compose service ordering for stability.
+    "DEFAULT_PAGINATION_CLASS": "apps.core.api.pagination.DefaultCursorPagination",
+    "PAGE_SIZE": 20,
+    # DjangoFilterBackend as the project-wide default filter backend.
+    "DEFAULT_FILTER_BACKENDS": ["django_filters.rest_framework.DjangoFilterBackend"],
     # JSON-only in base; local.py adds BrowsableAPIRenderer for development.
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
@@ -248,19 +265,27 @@ REST_FRAMEWORK = {
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
+    "filters": {
+        # Inject request_id into every log record from the context variable.
+        "request_id": {
+            "()": "apps.core.logging.RequestIDFilter",
+        },
+    },
     "formatters": {
         "json": {
             # python-json-logger 4.x exposes the formatter as
             # pythonjsonlogger.json.JsonFormatter (the legacy
             # pythonjsonlogger.jsonlogger path still works but is deprecated).
             "()": "pythonjsonlogger.json.JsonFormatter",
-            "fmt": "%(asctime)s %(name)s %(levelname)s %(message)s",
+            "fmt": "%(asctime)s %(name)s %(levelname)s %(request_id)s %(message)s",
         },
     },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
             "formatter": "json",
+            # Every line emitted to this handler carries the request_id field.
+            "filters": ["request_id"],
         },
     },
     "root": {
