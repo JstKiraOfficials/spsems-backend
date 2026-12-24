@@ -33,7 +33,7 @@ dependencies = [
     "celery==5.7.0",
 
     # --- Caching ---
-    "redis==8.2.0",
+    "redis==8.2.1",
     "django-redis==7.0.0",
 
     # --- Object storage ---
